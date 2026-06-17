@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>imo ইভেন লিস্ট ও সময়</title>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', 'Poppins', system-ui, sans-serif;
+    }
+
+    body {
+      background: #0a0c12;
+      color: #f0f3fa;
+      padding-bottom: 30px;
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: #1e232e; border-radius: 10px; }
+    ::-webkit-scrollbar-thumb { background: #7ED957; border-radius: 10px; }
+
+    /* main club card */
+    .club-card {
+      width: 94%;
+      max-width: 600px;
+      margin: 20px auto 0;
+      background: linear-gradient(145deg, #141d2b, #0a111c);
+      border-radius: 36px;
+      padding: 22px 20px;
+      box-shadow: 0 20px 35px -10px rgba(0,0,0,0.6);
+      border: 1px solid rgba(126, 217, 87, 0.4);
+    }
+
+    .club-header {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+
+    .club-header img {
+      width: 85px;
+      height: 85px;
+      border-radius: 28px;
+      border: 3px solid #7ED957;
+      object-fit: cover;
+      background: #101214;
+    }
+
+    .club-info h2 {
+      font-size: 1.8rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #fff, #c8ff9e);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+    }
+    .club-info p {
+      font-size: 0.85rem;
+      opacity: 0.85;
+      margin-top: 4px;
+    }
+
+    /* ================================================================
+       ⏱️ টাইমিং অপশন (चिलड्रেন সেকশন) এর ছবির ফ্রেম স্টাইল (NEW)
+       ================================================================ */
+    .children-section {
+      margin-top: 28px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 28px;
+      padding: 15px 12px;
+    }
+    .children-section h3 {
+      font-size: 1.2rem;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .children-icons {
+      display: flex;
+      gap: 8px; /* ফ্রেমের নিজস্ব মার্জিন থাকায় গ্যাপ কিছুটা কমানো হয়েছে */
+      overflow-x: auto;
+      padding-bottom: 8px;
+      align-items: center;
+    }
+    
+    /* প্রতিটি টাইমিং ছবির ফ্রেম কন্টেইনার */
+    .child-frame-wrapper {
+      position: relative;
+      width: 75px;
+      height: 75px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: 0.2s;
+    }
+    .child-frame-wrapper:hover {
+      transform: scale(1.05);
+    }
+    /* ফ্রেমের ভেতরের গোল ছবি */
+    .child-frame-wrapper .child-img {
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      object-fit: cover;
+      background: #262e3e;
+      z-index: 1;
+    }
+    /* ইমো অফিশিয়াল পিএনজি ফ্রেম */
+    .child-frame-wrapper::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 75px;
+      height: 75px;
+      background: url('https://i.postimg.cc/CL9k6rx4/Picsart-26-06-17-19-47-37-177.png') no-repeat center center;
+      background-size: contain;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    /* ===== আপগ্রেডেড গ্যালারি ===== */
+    .gallery-section {
+      margin-top: 12px;
+      background: rgba(0,0,0,0.25);
+      border-radius: 28px;
+      padding: 15px 12px;
+      position: relative;
+    }
+    .gallery-section h3 {
+      font-size: 1.2rem;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .gallery-container {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 20px;
+      position: relative;
+      background: #0b111c;
+      box-shadow: inset 0 0 0 1px rgba(126, 217, 87, 0.2);
+    }
+    .slider {
+      display: flex;
+      gap: 0;
+      width: 100%;
+      height: 260px;
+      transition: transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+      will-change: transform;
+      cursor: grab;
+    }
+    .slider:active {
+      cursor: grabbing;
+    }
+    .slider img {
+      width: 100%;
+      height: 100%;
+      flex: 0 0 100%;
+      object-fit: cover;
+      border-radius: 0;
+      display: block;
+      pointer-events: none;
+      user-select: none;
+      -webkit-user-drag: none;
+      transition: filter 0.3s ease;
+      filter: saturate(1);
+    }
+    .slider.dragging img {
+      filter: saturate(0.7) brightness(0.9);
+      transform: scale(0.98);
+      transition: filter 0.2s, transform 0.2s;
+    }
+
+    /* ডট ইন্ডিকেটর */
+    .dots-wrapper {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      margin-top: 16px;
+      flex-wrap: wrap;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 20px;
+      background: #3f4b5f;
+      transition: 0.3s ease;
+      cursor: pointer;
+      border: none;
+    }
+    .dot.active {
+      background: #7ED957;
+      width: 28px;
+    }
+
+    @media (max-width: 600px) {
+      .slider { height: 200px; }
+    }
+    @media (max-width: 420px) {
+      .slider { height: 160px; }
+    }
+
+    /* users list */
+    .users-list {
+      width: 94%;
+      max-width: 600px;
+      margin: 16px auto;
+      background: #0f131e;
+      border-radius: 32px;
+      padding: 12px 12px;
+      box-shadow: 0 10px 22px rgba(0,0,0,0.4);
+    }
+
+    .user-card {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding: 14px 16px;
+      margin: 10px 0;
+      background: #151e2a;
+      border-radius: 28px;
+      transition: all 0.2s;
+      cursor: pointer;
+    }
+    .user-card:hover { background: #1f2a3a; transform: translateX(5px); }
+    
+    /* યુઝર લિસ્ટ ફ્રેમ */
+    .user-avatar-frame {
+      position: relative;
+      width: 65px;
+      height: 65px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .user-avatar-frame .user-img {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      object-fit: cover;
+      z-index: 1;
+    }
+    .user-avatar-frame::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 65px;
+      height: 65px;
+      background: url('https://i.postimg.cc/CL9k6rx4/Picsart-26-06-17-19-47-37-177.png') no-repeat center center;
+      background-size: contain;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .user-info .user-name {
+      font-size: 1.2rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .king-name {
+      font-size: 1.35rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, #D6C34A, #A8C84A, #7ED957);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      text-shadow: 0 0 10px rgba(168, 200, 74, 0.5);
+      transition: all 0.2s ease;
+      display: inline-block;
+      letter-spacing: 0.3px;
+    }
+    @keyframes kingGlow {
+      0% { text-shadow: 0 0 2px rgba(214, 195, 74, 0.3); }
+      100% { text-shadow: 0 0 12px rgba(126, 217, 87, 0.6); }
+    }
+    .king-name {
+      animation: kingGlow 2s infinite alternate;
+    }
+
+    .user-info .user-time {
+      font-size: 0.7rem;
+      background: #1f2f3f;
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 30px;
+      margin-top: 6px;
+      color: #bbd9ff;
+    }
+    .empty-msg {
+      text-align: center;
+      padding: 32px;
+      color: #8e9bb5;
+    }
+
+    /* প্রোফাইল মোডাল */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.92);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      visibility: hidden;
+      opacity: 0;
+      transition: 0.25s ease;
+    }
+    .modal-overlay.active {
+      visibility: visible;
+      opacity: 1;
+    }
+
+    .profile-interview {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(18, 26, 40, 0.85);
+      backdrop-filter: blur(20px) saturate(1.4);
+      -webkit-backdrop-filter: blur(20px) saturate(1.4);
+      border-radius: 60px 60px 40px 40px;
+      padding: 2.4rem 1.8rem 2rem;
+      border: 1px solid rgba(183, 230, 124, 0.3);
+      box-shadow: 0 40px 80px -20px #000000ee, inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      text-align: center;
+      transition: all 0.3s ease;
+      transform: scale(0.95);
+    }
+    .modal-overlay.active .profile-interview {
+      transform: scale(1);
+    }
+
+    /* মোডাল প্রোফাইল ফ্রেম */
+    .avatar-ring {
+      position: relative;
+      width: 150px;
+      height: 150px;
+      margin: 0 auto 1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .profile-avatar {
+      width: 102px;
+      height: 102px;
+      border-radius: 50%;
+      object-fit: cover;
+      z-index: 1;
+      background: #0b0f1a;
+    }
+    .avatar-ring::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 150px;
+      height: 150px;
+      background: url('https://i.postimg.cc/CL9k6rx4/Picsart-26-06-17-19-47-37-177.png') no-repeat center center;
+      background-size: contain;
+      z-index: 2;
+      pointer-events: none;
+    }
+
+    .profile-name {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, #f6f9c0, #b7e67c, #7ed957);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.3rem;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 0.4rem;
+      margin: 0.2rem 0 1rem;
+    }
+    .badge-tag {
+      font-size: 0.6rem;
+      font-weight: 700;
+      padding: 0.2rem 0.9rem;
+      border-radius: 50px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      background: #2f3b4f;
+      color: #cdd9f0;
+    }
+    .badge-tag.vip { background: #ffb347; color: #0b0f1a; }
+    .badge-tag.official { background: #4ecdc4; color: #0b0f1a; }
+
+    .detail-grid .detail-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 18px;
+      background: rgba(255, 255, 255, 0.03);
+      border-radius: 18px;
+      border: 1px solid rgba(255, 255, 255, 0.05);
+    }
+    .detail-grid .label {
+      font-size: 0.85rem;
+      color: #8a9bb5;
+      font-weight: 500;
+    }
+    .detail-grid .value {
+      font-size: 0.9rem;
+      color: #ffffff;
+      font-weight: 600;
+    }
+
+    .action-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      margin-top: 0.5rem;
+    }
+    .btn {
+      padding: 0.75rem;
+      border: none;
+      border-radius: 60px;
+      font-weight: 700;
+      font-size: 0.95rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+    }
+    .btn-inbox {
+      background: linear-gradient(135deg, #d4af37, #b7e67c);
+      color: #0b0f1a;
+    }
+    .btn-inbox:hover { transform: scale(0.97); opacity: 0.9; }
+    .btn-website {
+      background: #2c4f6e;
+      color: white;
+    }
+    .btn-website:hover { background: #3f7a9a; transform: scale(0.97); }
+    .btn-close {
+      background: transparent;
+      border: 1px solid #3f4b5f;
+      color: #8a9bb5;
+      margin-top: 0.2rem;
+    }
+    .btn-close:hover { background: #1f2a3a; }
+
+    .footnote {
+      margin-top: 20px;
+      color: #3f4b5f;
+      font-size: 0.7rem;
+      letter-spacing: 0.3px;
+      border-top: 1px solid #1f2a3a;
+      padding-top: 14px;
+      opacity: 0.5;
+    }
+    .tip-badge {
+      display: inline-block;
+      background: #1f2a3a;
+      padding: 4px 12px;
+      border-radius: 40px;
+      color: #b7e67c;
+      font-size: 0.65rem;
+      font-weight: 600;
+      margin-bottom: 6px;
+      letter-spacing: 0.4px;
+      border: 1px solid #7ed95733;
+    }
+
+    .toast-msg {
+      position: fixed;
+      bottom: 80px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0a1424e6;
+      backdrop-filter: blur(12px);
+      padding: 8px 20px;
+      border-radius: 60px;
+      font-size: 0.8rem;
+      border-left: 3px solid #7ED957;
+      z-index: 1200;
+      pointer-events: none;
+      color: #e5ffcd;
+    }
+
+    .footer-note {
+      text-align: center;
+      font-size: 0.7rem;
+      margin: 25px auto 15px;
+      color: #7b8c5e;
+      width: 94%;
+      max-width: 600px;
+      font-weight: 500;
+    }
+  </style>
+</head>
+<body>
+
+<div class="club-card">
+  <div class="club-header">
+    <img id="headerProfileImg" src="https://i.imgur.com/u7yH6gX.jpg" alt="কভার">
+    <div class="club-info">
+      <h2>🙋‍♂️⚘͜͡ᴘᵏ™᭄গান🎤 আর সুধু গান 🗣️</h2>
+      <p>imo ইভেন লিস্ট ও সময়</p>
+      <p>IMO Voice Club/Room-iD835034831</p>
+    </div>
+  </div>
+  
+  <div class="children-section">
+    <h3>⏱️ টাইমিং অপশন</h3>
+    <div class="children-icons" id="childrenContainer">
+      <div style="color:#aaa;">লোড হচ্ছে...</div>
+    </div>
+  </div>
+
+  <div class="gallery-section">
+    <h3>📸 ইভেন্ট গ্যালারি</h3>
+    <div class="gallery-container" id="galleryContainer">
+      <div class="slider" id="slider">
+        <img src="https://i.postimg.cc/MpyrrfyJ/20260617-113755.jpg" alt="Slide 1">
+        <img src="https://i.postimg.cc/MpyrrfyJ/20260617-113755.jpg" alt="Slide 2">
+        <img src="https://i.postimg.cc/MpyrrfyJ/20260617-113755.jpg" alt="Slide 3">
+        <img src="https://i.postimg.cc/rFqJFZ4W/1781673346596.png" alt="Slide 4">
+      </div>
+    </div>
+    <div class="dots-wrapper" id="dotsWrapper"></div>
+  </div>
+</div>
+
+<div class="users-list" id="usersListContainer">
+  <div class="empty-msg">⏳ ইউজার লোড হচ্ছে...</div>
+</div>
+
+<div class="footer-note">
+  👑 চ্যানেলের মালিক: ⎯͢⎯⃝ʀᴊ ʜʀɪᴅᴏʏ✿⃟◦ᚐ_̶ꪜ̶ ̶<br>
+  🎙️ ইমো ওলাল্ড অ্যাসিস্ট্যান্ট | 📢 ভয়েস ক্লাব ইভেন্ট চ্যানেল | 🕒 সকল ইভেন্ট ও সময়ের নির্ভরযোগ্য তথ্য
+</div>
+
+<div class="modal-overlay" id="profileModal">
+  <div class="profile-interview" id="profileInterview">
+    <div class="avatar-ring">
+      <img class="profile-avatar" id="modalUserImg" src="https://i.pravatar.cc/150?img=11" alt="profile">
+    </div>
+    <div class="profile-name" id="modalUserName">সাকিব আল হাসান</div>
+    <div class="badge-row" id="modalBadgeRow">
+      <span class="badge-tag vip">VIP</span>
+      <span class="badge-tag official">Official</span>
+    </div>
+    <div class="detail-grid" style="display: flex; flex-direction: column; gap: 0.6rem; margin: 1.2rem 0 1.5rem;">
+      <div class="detail-item">
+        <span class="label">🆔 imo iD</span>
+        <span class="value" id="modalImoId">—</span>
+      </div>
+      <div class="detail-item">
+        <span class="label">🌍 অবস্থান</span>
+        <span class="value" id="modalLocation">—</span>
+      </div>
+      <div class="detail-item">
+        <span class="label">⏱️ সময়</span>
+        <span class="value" id="modalUserTime">—</span>
+      </div>
+    </div>
+    <div class="action-buttons">
+      <button class="btn btn-inbox" id="modalInboxBtn">💬 ইনবক্স খুলুন</button>
+      <button class="btn btn-website" id="modalWebsiteBtn">🌐 ওয়েবসাইট ভিজিট</button>
+      <button class="btn btn-close" id="closeModalBtn">✕ বন্ধ করুন</button>
+    </div>
+    <div class="footnote">
+      <span class="tip-badge">✦ প্রোফাইল ডিটেইল</span>
+      <br>শুধুমাত্র এই ইউজারের তথ্য · ইন্টারভিউ ভিউ
+    </div>
+  </div>
+</div>
+
+<script>
+  // ================================================================
+  //  NEW FIREBASE CONFIGURATION (সিস্টেম-dd601)
+  // ================================================================
+  const firebaseConfig = {
+    apiKey: "AIzaSyDdbgBL2jBvaWkwsVbLsOvP26e8teBREos",
+    authDomain: "system-dd601.firebaseapp.com",
+    databaseURL: "https://system-dd601-default-rtdb.firebaseio.com",
+    projectId: "system-dd601",
+    storageBucket: "system-dd601.firebasestorage.app",
+    messagingSenderId: "622472744695",
+    appId: "1:622472744695:android:debcea22f0be951b1ecdf2"
+  };
+  
+  firebase.initializeApp(firebaseConfig);
+  const database = firebase.database();
+  
+  const headerPicRef = database.ref("config/headerPicture");
+  const websiteUrlRef = database.ref("config/websiteUrl");
+  const childrenRef = database.ref("childrenImages");
+  const usersRef = database.ref("usersList");
+  
+  const headerImg = document.getElementById("headerProfileImg");
+  const childrenContainer = document.getElementById("childrenContainer");
+  const usersContainer = document.getElementById("usersListContainer");
+  
+  const profileModal = document.getElementById('profileModal');
+  const modalUserImg = document.getElementById('modalUserImg');
+  const modalUserName = document.getElementById('modalUserName');
+  const modalBadgeRow = document.getElementById('modalBadgeRow');
+  const modalImoId = document.getElementById('modalImoId');
+  const modalLocation = document.getElementById('modalLocation');
+  const modalUserTime = document.getElementById('modalUserTime');
+  const modalInboxBtn = document.getElementById('modalInboxBtn');
+  const modalWebsiteBtn = document.getElementById('modalWebsiteBtn');
+  const closeModalBtn = document.getElementById('closeModalBtn');
+
+  let globalWebsiteUrl = "https://s.imoim.net/91UJSO";
+
+  function showToast(msg, duration = 2700) {
+    let existing = document.querySelector(".toast-msg");
+    if(existing) existing.remove();
+    let div = document.createElement("div");
+    div.className = "toast-msg";
+    div.innerText = msg;
+    document.body.appendChild(div);
+    setTimeout(() => div?.remove(), duration);
+  }
+
+  function escapeHtml(str) {
+    if(!str) return "";
+    return str.replace(/[&<>]/g, function(m) {
+      if(m === '&') return '&amp;';
+      if(m === '<') return '&lt;';
+      if(m === '>') return '&gt;';
+      return m;
+    });
+  }
+
+  // ============ গ্যালারি স্লাইডার ============
+  const slider = document.getElementById('slider');
+  const slides = slider.querySelectorAll('img');
+  const totalSlides = slides.length;
+  let currentIndex = 0;
+  let autoSlideInterval = null;
+  let isDragging = false;
+  let startX = 0;
+  let currentTranslateX = 0;
+
+  const dotsWrapper = document.getElementById('dotsWrapper');
+  function buildDots() {
+    dotsWrapper.innerHTML = '';
+    for (let i = 0; i < totalSlides; i++) {
+      const dot = document.createElement('button');
+      dot.className = 'dot' + (i === 0 ? ' active' : '');
+      dot.setAttribute('data-index', i);
+      dot.addEventListener('click', (e) => {
+        const idx = parseInt(e.currentTarget.getAttribute('data-index'));
+        goToSlide(idx);
+        resetAutoSlide();
+      });
+      dotsWrapper.appendChild(dot);
+    }
+  }
+  buildDots();
+
+  function updateDots(index) {
+    document.querySelectorAll('.dot').forEach((dot, i) => {
+      dot.classList.toggle('active', i === index);
+    });
+  }
+
+  function goToSlide(index) {
+    if (index < 0) index = 0;
+    if (index >= totalSlides) index = totalSlides - 1;
+    currentIndex = index;
+    slider.style.transform = `translateX(-${currentIndex * 100}%)`;
+    updateDots(currentIndex);
+  }
+
+  function nextSlide() {
+    const next = (currentIndex + 1) % totalSlides;
+    goToSlide(next);
+  }
+
+  function resetAutoSlide() {
+    if (autoSlideInterval) {
+      clearInterval(autoSlideInterval);
+      autoSlideInterval = null;
+    }
+    autoSlideInterval = setInterval(nextSlide, 5000);
+  }
+
+  function handleDragStart(e) {
+    if (autoSlideInterval) {
+      clearInterval(autoSlideInterval);
+      autoSlideInterval = null;
+    }
+    isDragging = true;
+    startX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+    slider.classList.add('dragging');
+    slider.style.transition = 'none';
+    const transform = slider.style.transform;
+    if (transform && transform.includes('translateX')) {
+      const match = transform.match(/translateX\(-?([\d.]+)%\)/);
+      if (match) {
+        currentTranslateX = parseFloat(match[1]);
+      } else {
+        currentTranslateX = currentIndex * 100;
+      }
+    } else {
+      currentTranslateX = currentIndex * 100;
+    }
+    const containerWidth = slider.parentElement.clientWidth;
+    const offsetPx = (currentTranslateX / 100) * containerWidth;
+    slider.style.transform = `translateX(${-offsetPx}px)`;
+  }
+
+  function handleDragMove(e) {
+    if (!isDragging) return;
+    e.preventDefault();
+    const clientX = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+    const diff = clientX - startX;
+    const containerWidth = slider.parentElement.clientWidth;
+    const percentMove = (diff / containerWidth) * 100;
+    let newPercent = currentTranslateX + percentMove;
+    if (newPercent < 0) {
+      newPercent = newPercent * 0.3;
+    } else if (newPercent > (totalSlides - 1) * 100) {
+      const over = newPercent - (totalSlides - 1) * 100;
+      newPercent = (totalSlides - 1) * 100 + over * 0.3;
+    }
+    const offsetPx = (newPercent / 100) * containerWidth;
+    slider.style.transform = `translateX(${-offsetPx}px)`;
+  }
+
+  function handleDragEnd(e) {
+    if (!isDragging) return;
+    isDragging = false;
+    slider.classList.remove('dragging');
+    const containerWidth = slider.parentElement.clientWidth;
+    const transform = slider.style.transform;
+    let currentOffsetPx = 0;
+    if (transform && transform.includes('translateX')) {
+      const match = transform.match(/translateX\(-([\d.]+)px\)/);
+      if (match) {
+        currentOffsetPx = parseFloat(match[1]);
+      }
+    }
+    const percentOffset = (currentOffsetPx / containerWidth) * 100;
+    let targetIndex = Math.round(percentOffset / 100);
+    if (targetIndex < 0) targetIndex = 0;
+    if (targetIndex >= totalSlides) targetIndex = totalSlides - 1;
+    goToSlide(targetIndex);
+    resetAutoSlide();
+  }
+
+  slider.addEventListener('mousedown', handleDragStart);
+  window.addEventListener('mousemove', handleDragMove);
+  window.addEventListener('mouseup', handleDragEnd);
+
+  slider.addEventListener('touchstart', handleDragStart, { passive: false });
+  window.addEventListener('touchmove', handleDragMove, { passive: false });
+  window.addEventListener('touchend', handleDragEnd);
+  window.addEventListener('touchcancel', handleDragEnd);
+
+  goToSlide(0);
+  resetAutoSlide();
+
+  // ---------- ইউজার রেন্ডার ----------
+  function renderUsers(users) {
+    if(!users) {
+      usersContainer.innerHTML = `<div class="empty-msg">📭 এখনও কোনো ইউজার আপলোড হয়নি।</div>`;
+      return;
+    }
+    let usersArray = Object.entries(users).map(([id, u]) => ({ id, ...u }));
+    usersArray.sort((a,b) => (b.timestamp || 0) - (a.timestamp || 0));
+    let html = "";
+    for(let u of usersArray) {
+      let nameSafe = escapeHtml(u.name || "নামহীন");
+      let time = escapeHtml(u.time) || "সময় নেই";
+      let photo = u.photoUrl || "https://i.pravatar.cc/150?img=" + (Math.floor(Math.random()*70)+1);
+      let imoId = escapeHtml(u.imoId || "—");
+      let inboxUrl = escapeHtml(u.inboxUrl || "");
+      let location = escapeHtml(u.location || 'বাংলাদেশ');
+      html += `
+        <div class="user-card" 
+             data-username="${nameSafe}" 
+             data-userphoto="${escapeHtml(photo)}" 
+             data-usertime="${time}" 
+             data-userlocation="${location}" 
+             data-imoid="${imoId}" 
+             data-inboxurl="${inboxUrl}">
+          <div class="user-avatar-frame">
+            <img class="user-img" src="${escapeHtml(photo)}" onerror="this.src='https://i.pravatar.cc/150'">
+          </div>
+          <div class="user-info">
+            <div class="user-name">
+              <span class="king-name">👑 ${nameSafe}</span>
+            </div>
+            <div class="user-time">🕒 ${time}</div>
+          </div>
+        </div>
+      `;
+    }
+    usersContainer.innerHTML = html;
+    document.querySelectorAll(".user-card").forEach(card => {
+      card.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const uname = card.getAttribute("data-username");
+        const uphoto = card.getAttribute("data-userphoto");
+        const utime = card.getAttribute("data-usertime");
+        const ulocation = card.getAttribute("data-userlocation");
+        const uImoId = card.getAttribute("data-imoid");
+        const uInboxUrl = card.getAttribute("data-inboxurl");
+        openProfileModal(uname, uphoto, utime, ulocation, uImoId, uInboxUrl);
+      });
+    });
+  }
+
+  // ফায়ারবেস রিয়েলটাইম
+  headerPicRef.on("value", (snap) => {
+    let url = snap.val();
+    headerImg.src = (url && url.trim() !== "") ? url : "https://i.imgur.com/u7yH6gX.jpg";
+  });
+
+  websiteUrlRef.on("value", (snap) => {
+    let url = snap.val();
+    if(url && url.trim() !== "") globalWebsiteUrl = url;
+  });
+
+  // ---------- টাইমিং অপশন (চিলড্রেন) রেন্ডার ----------
+  childrenRef.on("value", (snap) => {
+    let childrenData = snap.val();
+    if(!childrenData || Object.keys(childrenData).length === 0) {
+      childrenContainer.innerHTML = `<div style="color:#aaa;">✨ কোন ছবি যোগ করা হয়নি</div>`;
+      return;
+    }
+    let items = Object.values(childrenData);
+    let html = "";
+    items.forEach(child => {
+      let imgUrl = child.imageUrl || "https://via.placeholder.com/65";
+      html += `
+        <div class="child-frame-wrapper">
+          <img class="child-img" src="${imgUrl}" alt="child" onerror="this.src='https://randomuser.me/api/portraits/lego/1.jpg'">
+        </div>
+      `;
+    });
+    childrenContainer.innerHTML = html;
+  });
+
+  usersRef.on("value", (snap) => {
+    let users = snap.val();
+    renderUsers(users);
+  });
+
+  // ===== মোডাল ফাংশন =====
+  function openProfileModal(name, photoUrl, timeText, locationText, imoId, inboxUrl) {
+    modalUserImg.src = photoUrl || 'https://i.pravatar.cc/150?img=11';
+    modalUserName.textContent = name || 'নামহীন';
+    modalImoId.textContent = imoId || '—';
+    modalLocation.textContent = locationText || 'বাংলাদেশ';
+    modalUserTime.textContent = timeText || '—';
+    modalBadgeRow.innerHTML = '';
+    ['VIP', 'Official'].forEach(b => {
+      const span = document.createElement('span');
+      span.className = `badge-tag ${b.toLowerCase()}`;
+      span.textContent = b;
+      modalBadgeRow.appendChild(span);
+    });
+    modalInboxBtn.onclick = () => {
+      if(inboxUrl && inboxUrl.trim() !== "") {
+        window.open(inboxUrl, '_blank');
+        showToast('💬 ইনবক্স খোলা হচ্ছে...');
+      } else {
+        showToast('❌ ইনবক্স লিংক সেট করা নেই!');
+      }
+    };
+    modalWebsiteBtn.onclick = () => {
+      window.open(globalWebsiteUrl, '_blank');
+      showToast('🌐 ওয়েবসাইটে যাচ্ছেন...');
+    };
+    profileModal.classList.add('active');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeProfileModal() {
+    profileModal.classList.remove('active');
+    document.body.style.overflow = '';
+  }
+
+  closeModalBtn.addEventListener('click', closeProfileModal);
+  profileModal.addEventListener('click', (e) => {
+    if (e.target === profileModal) closeProfileModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') closeProfileModal();
+  });
+
+  // সীডিং
+  function seedInitialDataIfEmpty() {
+    headerPicRef.once("value").then(snap => {
+      if(!snap.val()) headerPicRef.set("https://i.imgur.com/u7yH6gX.jpg");
+    });
+    websiteUrlRef.once("value").then(snap => {
+      if(!snap.val()) websiteUrlRef.set("https://s.imoim.net/91UJSO");
+    });
+    childrenRef.once("value").then(snap => {
+      if(!snap.exists()) {
+        childrenRef.set({
+          demo_child1: { imageUrl: "https://randomuser.me/api/portraits/lego/1.jpg", timestamp: Date.now() }
+        });
+      }
+    });
+    usersRef.once("value").then(snap => {
+      if(!snap.exists()) {
+        usersRef.set({
+          demo_user_1: { 
+            name: "সাকিব আল হাসান", 
+            photoUrl: "https://randomuser.me/api/portraits/men/45.jpg", 
+            time: "আজ ০৬:৪৫ PM", 
+            location: "ঢাকা, বাংলাদেশ", 
+            imoId: "348440733",
+            inboxUrl: "https://s.imoim.net/ltUDeu?ISCI=011102",
+            timestamp: Date.now() 
+          }
+        });
+      }
+    });
+  }
+  seedInitialDataIfEmpty();
+
+  // অ্যাডমিন ইউটিলিটি
+  window.__voiceClubAdmin = {
+    setHeaderImage: (url) => { if(url) headerPicRef.set(url); showToast("হেডার আপডেট হয়েছে"); },
+    setGlobalWebsite: (url) => { if(url) websiteUrlRef.set(url); showToast("ওয়েবসাইট লিংক আপডেট হয়েছে"); },
+    addChildImage: (imageUrl) => { if(imageUrl) childrenRef.push({ imageUrl: imageUrl, timestamp: Date.now() }); showToast("ছবি যোগ হয়েছে"); },
+    clearAllChildren: () => { childrenRef.remove(); showToast("সব ছবি মুছে ফেলা হয়েছে"); },
+    uploadUser: (name, photoUrl, timeText, locationText, imoId, inboxUrl) => {
+      if(!name) return;
+      const finalPhoto = photoUrl || "https://i.pravatar.cc/150?img=" + Math.floor(Math.random()*100);
+      const finalTime = timeText || new Date().toLocaleString('bn-BD', { hour:'2-digit', minute:'2-digit', hour12: true });
+      const finalLocation = locationText || 'বাংলাদেশ';
+      const finalImoId = imoId || '—';
+      const finalInbox = inboxUrl || '';
+      usersRef.push({ 
+        name, photoUrl: finalPhoto, time: finalTime, location: finalLocation, imoId: finalImoId,
+        inboxUrl: finalInbox, timestamp: Date.now() 
+      });
+      showToast(`✨ ${name} ডেটাবেসে যোগ হয়েছে`);
+    }
+  };
+
+  console.log("%c👑 Dynamic Gallery + Profile System Activated! (New Firebase Config)", "color: #7ED957; font-size: 13px; font-weight: bold");
+  console.log("%c📦 Firebase Project: system-dd601", "color: #88ccff; font-size: 12px;");
+</script>
+</body>
+  </html>
